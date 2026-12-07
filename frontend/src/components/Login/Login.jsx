@@ -20,7 +20,7 @@ function FieldErrors({ id, errors }) {
   )
 }
 
-function Login() {
+function Login({ onForgotPassword }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [serverError, setServerError] = useState('')
@@ -148,6 +148,9 @@ function Login() {
           {submitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      <button type="button" className="btn-link" onClick={onForgotPassword} disabled={submitting}>
+        Forgot password?
+      </button>
     </section>
   )
 }

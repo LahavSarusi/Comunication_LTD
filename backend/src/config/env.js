@@ -12,6 +12,13 @@ const envSchema = z.object({
   // Normalized to a bare origin ("http://host:port") because CORS compares it exactly.
   CORS_ORIGIN: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value).origin),
   DB_STORAGE: z.string().min(1).default('./data/database.sqlite'),
+  // Optional so registration/login still run before email is configured.
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().default(''),
   HMAC_SECRET: z
     .string({ error: 'HMAC_SECRET is missing - see backend/.env.example' })
     .min(32, 'HMAC_SECRET must be at least 32 characters - see backend/.env.example'),

@@ -22,7 +22,8 @@ Comunication_LTD/
 ├── README.md
 ├── backend/                # Express API (CommonJS) - its own package.json & node_modules
 │   ├── index.js            # entry point: validate config, connect DB, start server
-│   ├── .env.example        # template for backend/.env (the real .env is git-ignored)
+│   ├── .env                # runtime settings supplied with the team's configured copy
+│   ├── .env.example        # reference list of environment variables, without real secrets
 │   ├── config/
 │   │   └── password-policy.json      # administrator-editable password policy
 │   ├── data/               # database.sqlite (created at runtime, git-ignored)
@@ -65,15 +66,18 @@ Prerequisites: **Node.js 22.13 or newer** (developed on 26.13) and npm 11+. The 
 from the tooling: `concurrently` 10 needs Node 22+, ESLint 10 and Vite 8 need 22.12+/22.13+.
 
 ```powershell
-# 1. Install dependencies for root, backend and frontend
+# Install dependencies for root, backend and frontend
 npm run install:all
-
-# 2. Create the backend secret file from the template
-copy backend\.env.example backend\.env          # macOS/Linux: cp backend/.env.example backend/.env
-
-# 3. Generate a random HMAC secret and paste it into backend\.env as HMAC_SECRET=...
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
+
+For the team's configured copy, `backend/.env` is already supplied with the HMAC
+secret and email settings. Use that file as provided: do not recreate it, copy
+`.env.example` over it, or generate a replacement HMAC secret. If your download
+does not contain `backend/.env`, obtain the configured file from the team.
+
+Each computer still needs Node.js and its own dependency installation using the
+command above; the dependency folders are not included in the repository.
+In Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is blocked.
 
 > **Database driver:** the project uses **SQLite through the `sqlite3` package** - not MySQL.
 > If you ever recreate the backend from scratch: `npm uninstall mysql2` then `npm install sqlite3`
@@ -91,7 +95,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ## Run
 
-Complete the [Setup](#setup) steps first (dependencies installed, `backend\.env` created).
+Install dependencies as described in [Setup](#setup), and keep the supplied
+`backend/.env` in place.
 
 | Part             | URL                                   |
 | ---------------- | ------------------------------------- |
@@ -253,7 +258,9 @@ passwordHash = HMAC-SHA256(key = HMAC_SECRET, msg = salt + password)  → 64 hex
 
 ### 2. Secret management
 - `HMAC_SECRET` is loaded from `backend/.env` with **dotenv** - never hardcoded.
-- `.env` is git-ignored; only `.env.example` (no secrets) is committed.
+- `.env.example` documents the expected variables without real secrets.
+- The team's configured copy supplies `backend/.env`; `.gitignore` excludes it
+  from normal Git staging, so its presence depends on how the configured copy is shared.
 - The environment is validated at startup: if `HMAC_SECRET` is missing or shorter than
   32 characters, the server **refuses to start**.
 - Frontend `VITE_*` variables end up in browser code, so only the public API URL is placed there.
@@ -399,6 +406,66 @@ passwordHash = HMAC-SHA256(key = HMAC_SECRET, msg = salt + password)  → 64 hex
 
 ---
 
+### 12. Forgot password (Part A, section 5)
+
+The recovery implementation is based on `feature/change-password` / PR #1 at
+`444996e07ffb25f62a50eee020f2124b2a4dd56f`. It preserves that PR's normal
+change-password screen and adds a separate recovery authorization flow.
+
+- **UI:** Login → Forgot password → registered email → emailed code → new password
+  and confirmation → return to Login. There is also a Forgot password tab.
+- **Course-required SHA-1:** the emailed value is
+  a six-digit decimal code derived from `SHA1(crypto.randomBytes(32))`
+  by taking the digest modulo 1,000,000 and padding leading zeros to six digits.
+  SHA-1 transforms the random bytes; the random generator supplies the entropy.
+  Password storage continues to use the existing HMAC-SHA256 + per-password salt.
+- **Database:** a new `password_resets` table is created by `sequelize.sync()`.
+  No existing table needs alteration and no existing database needs deletion.
+  Only SHA-256 digests of the email code and subsequent reset authorization are
+  stored. One row per user means a new code replaces any previous recovery flow.
+- **Expiry / replay:** codes expire after 10 minutes and allow at most 5 guesses.
+  An atomic conditional update reserves each guess before comparison. A correct
+  code is exchanged once for a separate 32-byte random authorization, valid for
+  10 minutes and usable only on the recovery reset endpoint. Password update,
+  history insertion and authorization consumption share one SQLite IMMEDIATE
+  transaction, so simultaneous requests cannot reuse the authorization.
+- **Policy / integration:** reset uses the same password policy, username rule,
+  history semantics (current password plus last `historyCount` history rows),
+  and hash utilities as registration and PR #1. It clears login lockout after
+  successful recovery. Recovery is bound to the password hash at issuance, so
+  changing a password through section 2 also invalidates outstanding recovery
+  codes and authorizations, without changing the section 2 implementation.
+- **Email:** Nodemailer SMTP with mandatory TLS and normal certificate verification.
+  The supplied `backend/.env` contains `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
+  `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`; teammates using the configured copy
+  do not need to enter these again. Port 465 uses `SMTP_SECURE=true`; port 587 uses
+  `SMTP_SECURE=false` and mandatory STARTTLS. See the
+  [Nodemailer SMTP documentation](https://nodemailer.com/smtp).
+  Missing settings return 503 for every address, while registration/login remain
+  available. SMTP failures remove the undeliverable code and log only a fixed
+  message, without credentials or code text. SMTP acceptance is not a guarantee
+  of final delivery to the inbox; check the provider/spam folder if necessary.
+- **Abuse / input:** 60 recovery requests per IP per 15 minutes, with a separate
+  10-request email limit and a 60-second per-account resend cooldown. Inputs use
+  strict Zod schemas, fixed SQL with bound values, or Sequelize writes.
+- **Responses / browser:** email requests return the same message for known and
+  unknown addresses, cooldowns and delivery failures. This hides those outcomes
+  in the response body; synchronous SMTP still creates a timing difference.
+  Responses use `Cache-Control: no-store`. React renders text with escaping;
+  reset authorizations stay in component memory and never enter URLs or browser
+  storage. HTTPS must be used when deployed beyond local development.
+
+| Endpoint | Body | Success | Common errors |
+| --- | --- | --- | --- |
+| `POST /api/auth/forgot-password` | `{ email }` | 200, generic message | 400 validation, 429 rate limit, 503 missing SMTP |
+| `POST /api/auth/verify-reset-code` | `{ email, code }` | 200, `{ message, resetToken }` | 400 invalid/expired/exhausted/consumed code, 429 |
+| `POST /api/auth/reset-password` | `{ resetToken, password, confirmPassword }` | 200, success message | 400 invalid authorization, policy/history/confirmation failure, 429 |
+
+`backend/test/password-reset.test.js` adds 16 integration tests. Together with PR #1,
+`npm --prefix backend test` runs 50 tests. The email tests replace the SMTP transport
+locally; they do not send messages or validate a real mailbox configuration.
+Use the supplied `backend/.env` without changing its HMAC secret or SMTP settings.
+
 ## Known limitations and production notes
 
 - **HMAC-SHA256 is a fast function.** It meets the course requirement, and the secret key adds
@@ -497,4 +564,6 @@ Login '{"username":"cp_demo","password":"Blue-Kettle_42x!"}'                    
   switching ports, because CORS only allows port 5173).
 - **CORS error in the browser** - make sure you opened `http://localhost:5173` and that
   `CORS_ORIGIN` in `backend/.env` matches it.
-- **"Invalid environment configuration"** - `backend/.env` is missing or `HMAC_SECRET` is too short.
+- **"Invalid environment configuration"** - verify that the team's configured
+  `backend/.env` was included in your copy. If it is missing or incomplete, obtain
+  the correct file from the team rather than replacing an existing HMAC secret.
