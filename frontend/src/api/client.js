@@ -22,6 +22,12 @@ export async function registerUser({ username, email, password }) {
   return data
 }
 
+// Sends only the three fields the API expects (confirmPassword stays in the browser).
+export async function changePassword({ username, currentPassword, newPassword }) {
+  const { data } = await api.post('/api/auth/change-password', { username, currentPassword, newPassword })
+  return data
+}
+
 /**
  * Turns an axios error into a message for the user. Server internals are never
  * shown: unexpected statuses get a generic message.
@@ -41,8 +47,19 @@ export function parseApiError(error) {
         message: data?.formErrors?.[0] ?? 'Please fix the highlighted fields.',
         fieldErrors: data?.fieldErrors ?? {},
       }
+    // The server does not say which of the two was wrong, and neither do we.
+    case 401:
+      return { message: 'Incorrect username or current password.', fieldErrors: {} }
     case 409:
       return { message: 'This username or email is already in use.', fieldErrors: {} }
+    // Account lockout: the server's message says how long the lock lasts. It is plain
+    // text and rendered escaped by React.
+    case 423:
+      return {
+        message:
+          typeof data?.error === 'string' ? data.error : 'This account is temporarily locked. Please try again later.',
+        fieldErrors: {},
+      }
     case 429:
       return { message: 'Too many attempts. Please wait a few minutes and try again.', fieldErrors: {} }
     default:
@@ -55,6 +72,30 @@ export function parseApiError(error) {
 export async function loginUser({ username, password }) {
   const { data } = await api.post('/api/auth/login', { username, password })
   return data
+}
+
+export async function requestPasswordReset(email) {
+  const { data } = await api.post('/api/auth/forgot-password', { email }, { timeout: 30_000 })
+  return data
+}
+
+export async function verifyResetCode(email, code) {
+  const { data } = await api.post('/api/auth/verify-reset-code', { email, code })
+  return data
+}
+
+export async function resetPassword({ resetToken, password, confirmPassword }) {
+  const { data } = await api.post('/api/auth/reset-password', { resetToken, password, confirmPassword })
+  return data
+}
+
+export function parseResetError(error) {
+  const status = error.response?.status
+  const data = error.response?.data
+  if ((status === 400 || status === 503) && typeof data?.error === 'string') {
+    return { message: data.error, fieldErrors: data.fieldErrors ?? {} }
+  }
+  return parseApiError(error)
 }
 
 /**
