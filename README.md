@@ -22,8 +22,8 @@ Comunication_LTD/
 ├── README.md
 ├── backend/                # Express API (CommonJS) - its own package.json & node_modules
 │   ├── index.js            # entry point: validate config, connect DB, start server
-│   ├── .env                # shared defaults; HMAC_SECRET and SMTP_PASS are blank
-│   ├── .env.example        # optional reference; no copying required for setup
+│   ├── .env.example        # committed template; HMAC_SECRET and SMTP_PASS are blank
+│   ├── .env                # each developer's local copy; not committed
 │   ├── config/
 │   │   └── password-policy.json      # administrator-editable password policy
 │   ├── data/               # database.sqlite (created at runtime, git-ignored)
@@ -77,9 +77,22 @@ npm run install:all
 In Windows PowerShell, use `npm.cmd` instead of `npm` if `npm.ps1` is blocked.
 Reopen the terminal after installing Node.js or Git.
 
-**Edit the existing `backend/.env` on your computer.** Its non-secret server,
-database and Gmail settings are already filled in; no file copying is needed.
-Complete the two blank values as follows.
+**Create your local `backend/.env` once from the committed template.**
+The repository contains `backend/.env.example` with the non-secret server,
+database and project Gmail settings already filled in. From the project root,
+run the following only if `backend/.env` does not already exist:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+On macOS/Linux, use `cp backend/.env.example backend/.env` instead. Alternatively,
+copy the file in your file manager and name the copy exactly `.env`, not `.env.txt`.
+Keep `.env.example` unchanged as the shared template. If you already have a local
+`.env`, keep it rather than overwriting your settings or existing HMAC key.
+The backend reads `backend/.env` automatically when starting.
+
+**Edit only your local `.env` to complete the two blank values below.**
 
 **HMAC_SECRET — do these steps once:**
 
@@ -110,11 +123,13 @@ Everyone sends through **`comunication.ltd.pr@gmail.com`**, using the same curre
 App Password. No additional Gmail account is needed. Registration, login and
 normal password change can run with `SMTP_PASS` empty; email recovery needs it.
 
-The shared `backend/.env` must leave **`HMAC_SECRET` and `SMTP_PASS` empty**.
-Filled-in values stay in each developer's local copy. Because this sanitized file
-is tracked, `.gitignore` does not hide its later changes: do not stage or push a
-filled-in `.env`. Use Git commits and `git push` for source changes. If the shared
-file is missing, obtain the sanitized copy from the team.
+Commit only `backend/.env.example`, with **`HMAC_SECRET` and `SMTP_PASS` empty**.
+Keep the filled-in `backend/.env` local; the existing `.gitignore` excludes it.
+Use Git commits and `git push` for source changes.
+
+If `.env` was previously tracked, an ignore rule alone does not remove it from
+Git. Stop tracking it once with `git rm --cached backend/.env`; this keeps the
+local file on your computer. Revoke and replace any secrets previously committed.
 
 > **Database driver:** the project uses **SQLite through the `sqlite3` package** - not MySQL.
 > If you ever recreate the backend from scratch: `npm uninstall mysql2` then `npm install sqlite3`
@@ -295,10 +310,10 @@ passwordHash = HMAC-SHA256(key = HMAC_SECRET, msg = salt + password)  → 64 hex
 
 ### 2. Secret management
 - `HMAC_SECRET` is loaded from `backend/.env` with **dotenv** - never hardcoded.
-- The shared `backend/.env` contains connection defaults and blank `HMAC_SECRET`
-  and `SMTP_PASS` values. Each developer fills the secrets in their local copy.
-- Since the sanitized `.env` is versioned, `.gitignore` does not hide changes to
-  it. Filled-in secrets must not be staged or pushed.
+- `backend/.env.example` is the committed template, with blank `HMAC_SECRET`
+  and `SMTP_PASS` values. Each developer copies it to a local `backend/.env`.
+- The filled-in `.env` is excluded by `.gitignore` and must not be committed.
+  If it was already tracked, remove it from Git tracking explicitly.
 - The environment is validated at startup: if `HMAC_SECRET` is missing or shorter than
   32 characters, the server **refuses to start**.
 - Frontend `VITE_*` variables end up in browser code, so only the public API URL is placed there.
@@ -474,9 +489,9 @@ change-password screen and adds a separate recovery authorization flow.
   changing a password through section 2 also invalidates outstanding recovery
   codes and authorizations, without changing the section 2 implementation.
 - **Email:** Nodemailer SMTP with mandatory TLS and normal certificate verification.
-  The shared `backend/.env` already supplies `SMTP_HOST`, `SMTP_PORT`,
-  `SMTP_SECURE`, `SMTP_USER`, and `SMTP_FROM`. Each developer only fills in the
-  current `SMTP_PASS` locally, as described above.
+  The committed `backend/.env.example` supplies `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_SECURE`, `SMTP_USER`, and `SMTP_FROM`. Copy it to a local `backend/.env`
+  once and fill in the current `SMTP_PASS` there, as described above.
   Port 465 uses `SMTP_SECURE=true`; port 587 uses
   `SMTP_SECURE=false` and mandatory STARTTLS. See the
   [Nodemailer SMTP documentation](https://nodemailer.com/smtp).
@@ -607,9 +622,9 @@ Login '{"username":"cp_demo","password":"Blue-Kettle_42x!"}'                    
   switching ports, because CORS only allows port 5173).
 - **CORS error in the browser** - make sure you opened `http://localhost:5173` and that
   `CORS_ORIGIN` in `backend/.env` matches it.
-- **"Invalid environment configuration"** - check that `backend/.env` exists and
-  that `CORS_ORIGIN` and `HMAC_SECRET` are filled in. A new installation needs the
-  one-time setup above; keep the existing secret for an existing database.
+- **"Invalid environment configuration"** - on first setup, copy
+  `backend/.env.example` to `backend/.env` and fill in `HMAC_SECRET`. Check that
+  `CORS_ORIGIN` is set too. Keep the existing key for an existing database.
 - **"Password recovery email is not configured"** - fill in `SMTP_PASS` in the
   existing `backend/.env`, check that the other prefilled SMTP values are present,
   and restart the backend.
