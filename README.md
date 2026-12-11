@@ -2,7 +2,7 @@
 
 Web information system for **Communication_LTD**, a fictional company that markets internet
 packages. Part A focuses on **secure development**: user registration, login and the
-change-password screen are implemented.
+change-password and forgot-password screens are implemented.
 
 | Layer    | Technology                                                       |
 | -------- | ---------------------------------------------------------------- |
@@ -22,8 +22,8 @@ Comunication_LTD/
 ├── README.md
 ├── backend/                # Express API (CommonJS) - its own package.json & node_modules
 │   ├── index.js            # entry point: validate config, connect DB, start server
-│   ├── .env                # runtime settings supplied with the team's configured copy
-│   ├── .env.example        # reference list of environment variables, without real secrets
+│   ├── .env.example        # committed template; HMAC_SECRET and SMTP_PASS are blank
+│   ├── .env                # each developer's local copy; not committed
 │   ├── config/
 │   │   └── password-policy.json      # administrator-editable password policy
 │   ├── data/               # database.sqlite (created at runtime, git-ignored)
@@ -32,13 +32,14 @@ Comunication_LTD/
 │       ├── config/env.js             # loads + validates .env (fail fast)
 │       ├── config/passwordPolicy.js  # loads + validates password-policy.json (fail fast)
 │       ├── config/database.js        # Sequelize / SQLite connection
-│       ├── models/                   # User, PasswordHistory, associations
+│       ├── models/                   # User, PasswordHistory, PasswordReset, associations
 │       ├── validation/userSchemas.js # Zod registration schema built from the policy
 │       ├── validation/loginSchemas.js # Zod login schema
 │       ├── utils/crypto.js           # salt, HMAC-SHA256, timing-safe verify
 │       ├── middleware/               # validate (Zod), errorHandler
 │       ├── routes/auth.routes.js     # /api/auth/password-policy, /register, /change-password
 │       ├── routes/login.routes.js    # /api/auth/login
+│       ├── routes/passwordReset.routes.js # /forgot-password, /verify-reset-code, /reset-password
 │       └── services/accountLockout.js # lockout shared by login and change password
 │   └── test/                         # automated API tests (node --test)
 └── frontend/               # React app (ES modules) - its own package.json & node_modules
@@ -52,7 +53,8 @@ Comunication_LTD/
         ├── validation/changePasswordSchema.js
         ├── components/Register/             # Register.jsx + Register.css
         ├── components/Login/                # Login.jsx (reuses Register.css)
-        └── components/ChangePassword/       # ChangePassword.jsx (reuses Register.css)
+        ├── components/ChangePassword/       # ChangePassword.jsx (reuses Register.css)
+        └── components/ForgotPassword/       # ForgotPassword.jsx (reuses Register.css)
 ```
 
 Backend and frontend are fully separate npm projects (no npm workspaces), so their
@@ -62,22 +64,72 @@ dependencies never conflict. The root `package.json` only orchestrates them.
 
 ## Setup
 
-Prerequisites: **Node.js 22.13 or newer** (developed on 26.13) and npm 11+. The minimum comes
-from the tooling: `concurrently` 10 needs Node 22+, ESLint 10 and Vite 8 need 22.12+/22.13+.
+Prerequisites: **Node.js 22.13 or newer** and **npm 11 or newer**. npm is included
+with Node.js. Install Git to clone the repository and push changes; VS Code is
+optional. Open a terminal in the project root, beside `backend` and `frontend`.
+
+Install dependencies for the root, backend and frontend:
 
 ```powershell
-# Install dependencies for root, backend and frontend
 npm run install:all
 ```
 
-For the team's configured copy, `backend/.env` is already supplied with the HMAC
-secret and email settings. Use that file as provided: do not recreate it, copy
-`.env.example` over it, or generate a replacement HMAC secret. If your download
-does not contain `backend/.env`, obtain the configured file from the team.
+In Windows PowerShell, use `npm.cmd` instead of `npm` if `npm.ps1` is blocked.
+Reopen the terminal after installing Node.js or Git.
 
-Each computer still needs Node.js and its own dependency installation using the
-command above; the dependency folders are not included in the repository.
-In Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is blocked.
+**Create your local `backend/.env` once from the committed template.**
+The repository contains `backend/.env.example` with the non-secret server,
+database and project Gmail settings already filled in. From the project root,
+run the following only if `backend/.env` does not already exist:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+On macOS/Linux, use `cp backend/.env.example backend/.env` instead. Alternatively,
+copy the file in your file manager and name the copy exactly `.env`, not `.env.txt`.
+Keep `.env.example` unchanged as the shared template. If you already have a local
+`.env`, keep it rather than overwriting your settings or existing HMAC key.
+The backend reads `backend/.env` automatically when starting.
+
+**Edit only your local `.env` to complete the two blank values below.**
+
+**HMAC_SECRET — do these steps once:**
+
+1. Run the following command **in the terminal**. It prints a new random key:
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+2. Copy only the printed result (the 64-character key). Open `backend/.env`, find
+   the existing line `HMAC_SECRET=`, and paste the key immediately after `=`.
+   Do not paste the terminal command itself into `.env` and do not create a
+   second `HMAC_SECRET` line.
+3. Save `backend/.env`. **No JavaScript source file needs to be edited.** Keep
+   this key for later runs; do not generate a new key every time you start.
+
+**SMTP_PASS:** in the same `backend/.env`, find the existing line `SMTP_PASS=`
+and paste the current Gmail App Password immediately after `=`. Obtain it
+privately from the teammate managing the sender account, enter it without spaces,
+and save the file. Use the App Password, not the normal Google account password.
+
+Generate the HMAC key **once per local database**, not on every run. Keep it
+unchanged for existing users. Developers with separate local databases may use
+separate keys; a shared database requires the same key. The password-hashing
+mechanism is explained under Security highlights below.
+
+Everyone sends through **`comunication.ltd.pr@gmail.com`**, using the same current
+App Password. No additional Gmail account is needed. Registration, login and
+normal password change can run with `SMTP_PASS` empty; email recovery needs it.
+
+Commit only `backend/.env.example`, with **`HMAC_SECRET` and `SMTP_PASS` empty**.
+Keep the filled-in `backend/.env` local; the existing `.gitignore` excludes it.
+Use Git commits and `git push` for source changes.
+
+If `.env` was previously tracked, an ignore rule alone does not remove it from
+Git. Stop tracking it once with `git rm --cached backend/.env`; this keeps the
+local file on your computer. Revoke and replace any secrets previously committed.
 
 > **Database driver:** the project uses **SQLite through the `sqlite3` package** - not MySQL.
 > If you ever recreate the backend from scratch: `npm uninstall mysql2` then `npm install sqlite3`
@@ -95,8 +147,8 @@ In Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is blo
 
 ## Run
 
-Install dependencies as described in [Setup](#setup), and keep the supplied
-`backend/.env` in place.
+Complete Setup above, then run the command below whenever you work on the
+project. Restart the server after editing `backend/.env`.
 
 | Part             | URL                                   |
 | ---------------- | ------------------------------------- |
@@ -258,9 +310,10 @@ passwordHash = HMAC-SHA256(key = HMAC_SECRET, msg = salt + password)  → 64 hex
 
 ### 2. Secret management
 - `HMAC_SECRET` is loaded from `backend/.env` with **dotenv** - never hardcoded.
-- `.env.example` documents the expected variables without real secrets.
-- The team's configured copy supplies `backend/.env`; `.gitignore` excludes it
-  from normal Git staging, so its presence depends on how the configured copy is shared.
+- `backend/.env.example` is the committed template, with blank `HMAC_SECRET`
+  and `SMTP_PASS` values. Each developer copies it to a local `backend/.env`.
+- The filled-in `.env` is excluded by `.gitignore` and must not be committed.
+  If it was already tracked, remove it from Git tracking explicitly.
 - The environment is validated at startup: if `HMAC_SECRET` is missing or shorter than
   32 characters, the server **refuses to start**.
 - Frontend `VITE_*` variables end up in browser code, so only the public API URL is placed there.
@@ -436,9 +489,10 @@ change-password screen and adds a separate recovery authorization flow.
   changing a password through section 2 also invalidates outstanding recovery
   codes and authorizations, without changing the section 2 implementation.
 - **Email:** Nodemailer SMTP with mandatory TLS and normal certificate verification.
-  The supplied `backend/.env` contains `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
-  `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`; teammates using the configured copy
-  do not need to enter these again. Port 465 uses `SMTP_SECURE=true`; port 587 uses
+  The committed `backend/.env.example` supplies `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_SECURE`, `SMTP_USER`, and `SMTP_FROM`. Copy it to a local `backend/.env`
+  once and fill in the current `SMTP_PASS` there, as described above.
+  Port 465 uses `SMTP_SECURE=true`; port 587 uses
   `SMTP_SECURE=false` and mandatory STARTTLS. See the
   [Nodemailer SMTP documentation](https://nodemailer.com/smtp).
   Missing settings return 503 for every address, while registration/login remain
@@ -462,9 +516,13 @@ change-password screen and adds a separate recovery authorization flow.
 | `POST /api/auth/reset-password` | `{ resetToken, password, confirmPassword }` | 200, success message | 400 invalid authorization, policy/history/confirmation failure, 429 |
 
 `backend/test/password-reset.test.js` adds 16 integration tests. Together with PR #1,
-`npm --prefix backend test` runs 50 tests. The email tests replace the SMTP transport
-locally; they do not send messages or validate a real mailbox configuration.
-Use the supplied `backend/.env` without changing its HMAC secret or SMTP settings.
+`npm --prefix backend test` runs 50 tests. The automated tests use a temporary database, their own random secret and a
+mock SMTP transport. They do not need your Gmail credentials, send real emails
+or validate a real mailbox configuration.
+For a manual email check, register a test user with an inbox you can access,
+request a code through Forgot password, enter the six digits, reset the password
+and verify that the new password works. The recipient address used to register
+can differ from the project sender address.
 
 ## Known limitations and production notes
 
@@ -564,6 +622,12 @@ Login '{"username":"cp_demo","password":"Blue-Kettle_42x!"}'                    
   switching ports, because CORS only allows port 5173).
 - **CORS error in the browser** - make sure you opened `http://localhost:5173` and that
   `CORS_ORIGIN` in `backend/.env` matches it.
-- **"Invalid environment configuration"** - verify that the team's configured
-  `backend/.env` was included in your copy. If it is missing or incomplete, obtain
-  the correct file from the team rather than replacing an existing HMAC secret.
+- **"Invalid environment configuration"** - on first setup, copy
+  `backend/.env.example` to `backend/.env` and fill in `HMAC_SECRET`. Check that
+  `CORS_ORIGIN` is set too. Keep the existing key for an existing database.
+- **"Password recovery email is not configured"** - fill in `SMTP_PASS` in the
+  existing `backend/.env`, check that the other prefilled SMTP values are present,
+  and restart the backend.
+- **No reset email arrives** - check spam, confirm that the email was registered
+  in this computer's database, and verify the current Gmail App Password. Wait at
+  least a minute before requesting another code.
