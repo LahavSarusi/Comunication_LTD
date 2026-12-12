@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { z } from 'zod'
 import { createCustomer, getCustomers, parseApiError } from '../../api/client.js'
 import {
@@ -15,6 +15,15 @@ const EMPTY_FORM = {
   internetPackage: ALLOWED_PACKAGES[2], // 'Fiber 1000Mb'
   sector: ALLOWED_SECTORS[0], // 'Private'
 }
+
+const SEARCH_FIELDS = [
+  { value: 'all', label: 'All Parameters' },
+  { value: 'fullName', label: 'Customer Name' },
+  { value: 'internetPackage', label: 'Internet Package' },
+  { value: 'sector', label: 'Sector' },
+  { value: 'email', label: 'Email' },
+  { value: 'phone', label: 'Phone' },
+]
 
 // All user/server text is rendered as plain JSX text, which React escapes.
 // dangerouslySetInnerHTML is intentionally never used (XSS prevention).
@@ -36,6 +45,8 @@ function SystemScreen({ currentUser, onLogout }) {
   const [submitting, setSubmitting] = useState(false)
   const [lastAddedCustomer, setLastAddedCustomer] = useState(null)
   const [customers, setCustomers] = useState([])
+  const [searchField, setSearchField] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,6 +59,24 @@ function SystemScreen({ currentUser, onLogout }) {
       })
     return () => controller.abort()
   }, [])
+
+  const filteredCustomers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) return customers
+
+    return customers.filter((customer) => {
+      if (searchField === 'all') {
+        return [
+          customer.fullName,
+          customer.internetPackage,
+          customer.sector,
+          customer.email,
+          customer.phone,
+        ].some((val) => String(val ?? '').toLowerCase().includes(query))
+      }
+      return String(customer[searchField] ?? '').toLowerCase().includes(query)
+    })
+  }, [customers, searchField, searchQuery])
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -87,6 +116,8 @@ function SystemScreen({ currentUser, onLogout }) {
     'aria-invalid': fieldErrors[name]?.length ? true : undefined,
     'aria-describedby': fieldErrors[name]?.length ? `customer-${name}-errors` : undefined,
   })
+
+  const isFiltering = searchQuery.trim().length > 0
 
   return (
     <section className="system-dashboard">
@@ -215,9 +246,50 @@ function SystemScreen({ currentUser, onLogout }) {
         </div>
 
         <div className="system-panel">
-          <h2 className="panel-title">Registered Customers ({customers.length})</h2>
+          <div className="panel-header-row">
+            <h2 className="panel-title">Registered Customers</h2>
+            <span className="results-badge">
+              {isFiltering
+                ? `Showing ${filteredCustomers.length} of ${customers.length}`
+                : `Total: ${customers.length}`}
+            </span>
+          </div>
+
+          <div className="search-toolbar" role="search" aria-label="Filter registered customers">
+            <select
+              aria-label="Search parameter"
+              className="search-select"
+              value={searchField}
+              onChange={(e) => setSearchField(e.target.value)}
+            >
+              {SEARCH_FIELDS.map((field) => (
+                <option key={field.value} value={field.value}>
+                  {field.label}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="search"
+              aria-label="Search customers"
+              className="search-input"
+              placeholder={`Search by ${SEARCH_FIELDS.find((f) => f.value === searchField)?.label.toLowerCase()}…`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              maxLength={100}
+            />
+
+            {isFiltering && (
+              <button type="button" className="btn-clear" onClick={() => setSearchQuery('')}>
+                Clear
+              </button>
+            )}
+          </div>
+
           {customers.length === 0 ? (
             <p className="empty-state">No customers registered yet. Use the form on the left to add the first one.</p>
+          ) : filteredCustomers.length === 0 ? (
+            <p className="empty-state">No customers match your search filter.</p>
           ) : (
             <div className="table-wrapper">
               <table className="customers-table">
@@ -231,17 +303,17 @@ function SystemScreen({ currentUser, onLogout }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((customer) => (
+                  {filteredCustomers.map((customer) => (
                     <tr key={customer.id}>
-                      <td>
-                        <strong>{customer.fullName}</strong>
-                      </td>
+                      <td className="cell-name">{customer.fullName}</td>
                       <td>
                         <span className="package-pill">{customer.internetPackage}</span>
                       </td>
-                      <td>{customer.sector}</td>
-                      <td>{customer.email}</td>
-                      <td>{customer.phone}</td>
+                      <td>
+                        <span className="sector-badge">{customer.sector}</span>
+                      </td>
+                      <td className="cell-email">{customer.email}</td>
+                      <td className="cell-phone">{customer.phone}</td>
                     </tr>
                   ))}
                 </tbody>
