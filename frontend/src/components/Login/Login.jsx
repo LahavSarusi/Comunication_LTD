@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { z } from 'zod'
 import { loginUser, parseLoginError } from '../../api/client.js'
 import { loginSchema } from '../../validation/loginSchema.js'
+import SystemScreen from '../System/SystemScreen.jsx'
 // Same card, fields, alerts and buttons as the Register screen.
 import '../Register/Register.css'
 
@@ -69,18 +70,7 @@ function Login() {
   }
 
   if (loggedInUser) {
-    return (
-      <section className="register-card" aria-live="polite">
-        <h1 className="register-title">Login successful</h1>
-        <p className="register-success">
-          Welcome back, <strong>{loggedInUser.username}</strong>! You are logged in to the Communication_LTD
-          information system.
-        </p>
-        <button type="button" className="btn-primary" onClick={logout}>
-          Log out
-        </button>
-      </section>
-    )
+    return <SystemScreen currentUser={loggedInUser} onLogout={logout} />
   }
 
   const errorProps = (name) => ({
