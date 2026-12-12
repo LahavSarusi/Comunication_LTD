@@ -74,6 +74,30 @@ export async function loginUser({ username, password }) {
   return data
 }
 
+export async function requestPasswordReset(email) {
+  const { data } = await api.post('/api/auth/forgot-password', { email }, { timeout: 30_000 })
+  return data
+}
+
+export async function verifyResetCode(email, code) {
+  const { data } = await api.post('/api/auth/verify-reset-code', { email, code })
+  return data
+}
+
+export async function resetPassword({ resetToken, password, confirmPassword }) {
+  const { data } = await api.post('/api/auth/reset-password', { resetToken, password, confirmPassword })
+  return data
+}
+
+export function parseResetError(error) {
+  const status = error.response?.status
+  const data = error.response?.data
+  if ((status === 400 || status === 503) && typeof data?.error === 'string') {
+    return { message: data.error, fieldErrors: data.fieldErrors ?? {} }
+  }
+  return parseApiError(error)
+}
+
 /**
  * Login-specific error messages. 401 deliberately does not say whether the
  * username or the password was wrong; 423 shows the server's lockout message
