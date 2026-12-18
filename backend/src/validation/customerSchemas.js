@@ -2,8 +2,8 @@ const { z } = require('zod');
 
 // Allowlist: English & Hebrew letters, digits, spaces, hyphen, apostrophe and dot.
 // Rejects HTML/SQL injection characters (<, >, ;, ", --) outright at validation.
-const CUSTOMER_NAME_PATTERN = /^[a-zA-Z\u0590-\u05FF0-9\s.'-]{2,100}$/;
-const PHONE_PATTERN = /^[0-9+\-\s()]{7,20}$/;
+const CUSTOMER_NAME_PATTERN = /^[a-zA-Z\u0590-\u05FF0-9 .'-]{2,100}$/;
+const PHONE_PATTERN = /^(?=(?:.*\d){7,})[0-9+\- ()]{7,20}$/;
 
 const ALLOWED_PACKAGES = [
   'Basic 100Mb',

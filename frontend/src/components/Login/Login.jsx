@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { z } from 'zod'
 import { loginUser, parseLoginError } from '../../api/client.js'
 import { loginSchema } from '../../validation/loginSchema.js'
-import SystemScreen from '../System/SystemScreen.jsx'
 // Same card, fields, alerts and buttons as the Register screen.
 import '../Register/Register.css'
 
@@ -21,13 +20,12 @@ function FieldErrors({ id, errors }) {
   )
 }
 
-function Login() {
+function Login({ onLogin }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [serverError, setServerError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [loggedInUser, setLoggedInUser] = useState(null)
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -51,7 +49,7 @@ function Login() {
     try {
       const data = await loginUser(result.data)
       setFieldErrors({})
-      setLoggedInUser(data.user)
+      onLogin?.(data.user)
     } catch (error) {
       const { message, fieldErrors: serverFieldErrors } = parseLoginError(error)
       setServerError(message)
@@ -62,15 +60,6 @@ function Login() {
       setShowPassword(false)
       setSubmitting(false)
     }
-  }
-
-  function logout() {
-    setLoggedInUser(null)
-    setForm(EMPTY_FORM)
-  }
-
-  if (loggedInUser) {
-    return <SystemScreen currentUser={loggedInUser} onLogout={logout} />
   }
 
   const errorProps = (name) => ({

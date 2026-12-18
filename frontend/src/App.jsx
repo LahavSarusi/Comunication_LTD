@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Login from './components/Login/Login.jsx'
 import Register from './components/Register/Register.jsx'
+import SystemScreen from './components/System/SystemScreen.jsx'
 import './App.css'
 
 const SCREENS = [
@@ -10,7 +11,17 @@ const SCREENS = [
 
 function App() {
   const [screenId, setScreenId] = useState(SCREENS[0].id)
+  const [loggedInUser, setLoggedInUser] = useState(null)
   const { Component } = SCREENS.find((screen) => screen.id === screenId)
+
+  function handleLogin(user) {
+    setLoggedInUser(user)
+  }
+
+  function handleLogout() {
+    setLoggedInUser(null)
+    setScreenId('login')
+  }
 
   return (
     <div className="app">
@@ -21,23 +32,33 @@ function App() {
 
       <main className="app-main">
         <div className="app-content">
-          <nav className="screen-tabs" aria-label="Screens">
-            {SCREENS.map((screen) => (
-              <button
-                key={screen.id}
-                type="button"
-                className="screen-tab"
-                aria-current={screen.id === screenId ? 'page' : undefined}
-                onClick={() => setScreenId(screen.id)}
-              >
-                {screen.label}
-              </button>
-            ))}
-          </nav>
+          {loggedInUser ? (
+            <SystemScreen currentUser={loggedInUser} onLogout={handleLogout} />
+          ) : (
+            <>
+              <nav className="screen-tabs" aria-label="Screens">
+                {SCREENS.map((screen) => (
+                  <button
+                    key={screen.id}
+                    type="button"
+                    className="screen-tab"
+                    aria-current={screen.id === screenId ? 'page' : undefined}
+                    onClick={() => setScreenId(screen.id)}
+                  >
+                    {screen.label}
+                  </button>
+                ))}
+              </nav>
 
-          {/* Only the active screen is mounted, so switching screens discards
-              everything typed in the other one, passwords included. */}
-          <Component key={screenId} />
+              {/* Only the active screen is mounted, so switching screens discards
+                  everything typed in the other one, passwords included. */}
+              {screenId === 'login' ? (
+                <Login key="login" onLogin={handleLogin} />
+              ) : (
+                <Component key={screenId} />
+              )}
+            </>
+          )}
         </div>
       </main>
 

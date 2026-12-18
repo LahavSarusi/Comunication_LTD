@@ -6,6 +6,7 @@ const { policy } = require('../config/passwordPolicy');
 const { loginSchema } = require('../validation/loginSchemas');
 const validate = require('../middleware/validate');
 const { generateSalt, hashPassword, verifyPassword } = require('../utils/crypto');
+const { toSqliteDate } = require('../utils/sqliteDate');
 
 const router = express.Router();
 
@@ -39,11 +40,6 @@ const LOCKOUT_MS = policy.lockoutMinutes * 60 * 1000;
  * text, so it can never change the query: "x' OR 1=1--" is just a username that
  * does not exist.
  */
-
-// Same date format Sequelize uses for SQLite, so the models keep reading these columns.
-function toSqliteDate(date) {
-  return date.toISOString().replace('T', ' ').replace('Z', ' +00:00');
-}
 
 async function findUserByUsername(username) {
   const rows = await sequelize.query(

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-export const CUSTOMER_NAME_PATTERN = /^[a-zA-Z\u0590-\u05FF0-9\s.'-]{2,100}$/
-export const PHONE_PATTERN = /^[0-9+\-\s()]{7,20}$/
+export const CUSTOMER_NAME_PATTERN = /^[a-zA-Z\u0590-\u05FF0-9 .'-]{2,100}$/
+export const PHONE_PATTERN = /^(?=(?:.*\d){7,})[0-9+\- ()]{7,20}$/
 
 export const ALLOWED_PACKAGES = [
   'Basic 100Mb',
