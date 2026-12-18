@@ -5,6 +5,7 @@ const { CORS_ORIGIN } = require('./config/env');
 const authRoutes = require('./routes/auth.routes');
 const loginRoutes = require('./routes/login.routes');
 const customerRoutes = require('./routes/customer.routes');
+const passwordResetRoutes = require('./routes/passwordReset.routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -29,6 +30,7 @@ app.use(express.json({ limit: '10kb', strict: true }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/auth', loginRoutes);
+app.use('/api/auth', passwordResetRoutes);
 app.use('/api/customers', customerRoutes);
 
 app.use(notFound);

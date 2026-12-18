@@ -1,12 +1,16 @@
 import { useState } from 'react'
+import ChangePassword from './components/ChangePassword/ChangePassword.jsx'
 import Login from './components/Login/Login.jsx'
 import Register from './components/Register/Register.jsx'
 import SystemScreen from './components/System/SystemScreen.jsx'
+import ForgotPassword from './components/ForgotPassword/ForgotPassword.jsx'
 import './App.css'
 
 const SCREENS = [
   { id: 'register', label: 'Register', Component: Register },
   { id: 'login', label: 'Login', Component: Login },
+  { id: 'change-password', label: 'Change password', Component: ChangePassword },
+  { id: 'forgot-password', label: 'Forgot password', Component: ForgotPassword },
 ]
 
 function App() {
@@ -53,9 +57,17 @@ function App() {
               {/* Only the active screen is mounted, so switching screens discards
                   everything typed in the other one, passwords included. */}
               {screenId === 'login' ? (
-                <Login key="login" onLogin={handleLogin} />
+                <Login
+                  key="login"
+                  onLogin={handleLogin}
+                  onForgotPassword={() => setScreenId('forgot-password')}
+                />
               ) : (
-                <Component key={screenId} />
+                <Component
+                  key={screenId}
+                  onForgotPassword={() => setScreenId('forgot-password')}
+                  onLogin={() => setScreenId('login')}
+                />
               )}
             </>
           )}
