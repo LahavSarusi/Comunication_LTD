@@ -20,13 +20,12 @@ function FieldErrors({ id, errors }) {
   )
 }
 
-function Login({ onForgotPassword }) {
+function Login({ onLogin, onForgotPassword }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [serverError, setServerError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [loggedInUser, setLoggedInUser] = useState(null)
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -50,7 +49,7 @@ function Login({ onForgotPassword }) {
     try {
       const data = await loginUser(result.data)
       setFieldErrors({})
-      setLoggedInUser(data.user)
+      onLogin?.(data.user)
     } catch (error) {
       const { message, fieldErrors: serverFieldErrors } = parseLoginError(error)
       setServerError(message)
@@ -61,26 +60,6 @@ function Login({ onForgotPassword }) {
       setShowPassword(false)
       setSubmitting(false)
     }
-  }
-
-  function logout() {
-    setLoggedInUser(null)
-    setForm(EMPTY_FORM)
-  }
-
-  if (loggedInUser) {
-    return (
-      <section className="register-card" aria-live="polite">
-        <h1 className="register-title">Login successful</h1>
-        <p className="register-success">
-          Welcome back, <strong>{loggedInUser.username}</strong>! You are logged in to the Communication_LTD
-          information system.
-        </p>
-        <button type="button" className="btn-primary" onClick={logout}>
-          Log out
-        </button>
-      </section>
-    )
   }
 
   const errorProps = (name) => ({

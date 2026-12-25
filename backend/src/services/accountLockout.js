@@ -2,6 +2,7 @@ const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../models');
 const { policy } = require('../config/passwordPolicy');
 const { generateSalt, hashPassword } = require('../utils/crypto');
+const { toSqliteDate } = require('../utils/sqliteDate');
 
 // Account lockout shared by every route that checks a user's password (login and
 // change password). Both count against the same users.failed_login_attempts /
@@ -26,11 +27,6 @@ const LOCKOUT_MS = policy.lockoutMinutes * 60 * 1000;
  * text, so it can never change the query: "x' OR 1=1--" is just a username that
  * does not exist.
  */
-
-// Same date format Sequelize uses for SQLite, so the models keep reading these columns.
-function toSqliteDate(date) {
-  return date.toISOString().replace('T', ' ').replace('Z', ' +00:00');
-}
 
 async function findUserByUsername(username) {
   const rows = await sequelize.query(
@@ -180,7 +176,6 @@ async function checkPasswordWithLockout(res, { username, password, now, verify }
 module.exports = {
   INVALID_CREDENTIALS,
   LOCKOUT_MS,
-  toSqliteDate,
   findUserByUsername,
   reserveAttempt,
   setLoginState,

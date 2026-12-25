@@ -29,8 +29,8 @@ export async function changePassword({ username, currentPassword, newPassword })
 }
 
 /**
- * Turns an axios error into a message for the user. Server internals are never
- * shown: unexpected statuses get a generic message.
+- Turns an axios error into a message for the user. Server internals are never
+- shown: unexpected statuses get a generic message.
  */
 export function parseApiError(error) {
   if (!error.response) {
@@ -99,9 +99,9 @@ export function parseResetError(error) {
 }
 
 /**
- * Login-specific error messages. 401 deliberately does not say whether the
- * username or the password was wrong; 423 shows the server's lockout message
- * (plain text, rendered escaped by React). Everything else uses parseApiError.
+- Login-specific error messages. 401 deliberately does not say whether the
+- username or the password was wrong; 423 shows the server's lockout message
+- (plain text, rendered escaped by React). Everything else uses parseApiError.
  */
 export function parseLoginError(error) {
   const status = error.response?.status
@@ -116,4 +116,16 @@ export function parseLoginError(error) {
     }
   }
   return parseApiError(error)
+}
+
+// Sends new customer details to the backend API.
+export async function createCustomer(customerData) {
+  const { data } = await api.post('/api/customers', customerData)
+  return data
+}
+
+// Fetches all existing customers from the backend API.
+export async function getCustomers({ signal } = {}) {
+  const { data } = await api.get('/api/customers', { signal })
+  return data
 }

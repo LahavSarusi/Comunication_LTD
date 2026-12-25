@@ -6,7 +6,8 @@ const { policy, publicPolicy } = require('../config/passwordPolicy');
 const { registerSchema, changePasswordSchema, RECENTLY_USED_MESSAGE } = require('../validation/userSchemas');
 const validate = require('../middleware/validate');
 const { generateSalt, hashPassword, verifyPassword } = require('../utils/crypto');
-const { checkPasswordWithLockout, setLoginState, toSqliteDate } = require('../services/accountLockout');
+const { checkPasswordWithLockout, setLoginState } = require('../services/accountLockout');
+const { toSqliteDate } = require('../utils/sqliteDate');
 
 const router = express.Router();
 
